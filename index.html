@@ -386,6 +386,28 @@
     <div id="modList"></div>
     <div class="mod-section-title">Cestini proposti da approvare</div>
     <div id="modBinsList"></div>
+    <div class="mod-section-title">Campagne di mappatura a tema</div>
+    <div style="border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:12px;">
+      <input type="text" id="campaignTitoloInput" placeholder="Titolo (es. Mappiamo i parcheggiatori abusivi)" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:12.5px;margin-bottom:8px;">
+      <select id="campaignCategoriaSelect" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:12.5px;margin-bottom:8px;">
+        <option value="Tutte">Tutte le categorie</option>
+        <option>Rifiuti ingombranti</option>
+        <option>Discarica abusiva</option>
+        <option>Cassonetti pieni</option>
+        <option>Materiale pericoloso</option>
+        <option>Parcheggiatori abusivi</option>
+        <option>Spiaggia occupata</option>
+      </select>
+      <textarea id="campaignDescrizioneInput" placeholder="Descrizione (facoltativa)" rows="2" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:12.5px;resize:none;margin-bottom:8px;"></textarea>
+      <select id="campaignDurataSelect" style="width:100%;padding:8px 10px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-family:inherit;font-size:12.5px;margin-bottom:10px;">
+        <option value="7">Dura 1 settimana</option>
+        <option value="14">Dura 2 settimane</option>
+        <option value="30" selected>Dura 1 mese</option>
+        <option value="0">Senza scadenza</option>
+      </select>
+      <button type="button" id="campaignCreateBtn" style="width:100%;padding:9px;border-radius:8px;border:none;background:var(--green);color:#fff;font-weight:700;font-size:12.5px;">Avvia campagna</button>
+    </div>
+    <div id="modCampaignsList"></div>
   </div>
 </div>
 
@@ -674,6 +696,7 @@
   <!-- PAGE 3: FORUM -->
   <section class="page" data-page="forum">
     <div class="page-inner">
+      <div id="campaignBanner"></div>
       <div class="filters">
         <div class="filter-label"><span class="msr" style="font-size:14px;">filter_alt</span> Filtra:</div>
         <div class="chip active" data-stato="Tutti">Tutti</div>
@@ -753,12 +776,32 @@
     </div>
   </div>
 
+  <div id="reportOverlay" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:310;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="background:var(--card);color:var(--ink);border-radius:18px;max-width:400px;width:100%;padding:20px;">
+      <div class="login-title disp" style="font-size:16px;">Genera resoconto</div>
+      <div style="font-size:11.5px;color:var(--inkSoft);margin-top:4px;">Scegli il periodo da riassumere</div>
+      <div class="bin-type-options" id="reportPeriodOptions" style="margin-top:10px;">
+        <button type="button" class="bin-type-btn selected" data-giorni="7">Ultima settimana</button>
+        <button type="button" class="bin-type-btn" data-giorni="30">Ultimo mese</button>
+        <button type="button" class="bin-type-btn" data-giorni="0">Da sempre</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:16px;">
+        <button type="button" id="reportCancelBtn" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:none;color:var(--ink);font-weight:700;">Annulla</button>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button type="button" id="reportCsvBtn" style="flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--green);background:none;color:var(--accentText);font-weight:700;font-size:12.5px;"><span class="msr" style="font-size:15px;vertical-align:-3px;">table_view</span> Scarica CSV</button>
+        <button type="button" id="reportShareBtn" style="flex:1;padding:10px;border-radius:10px;border:none;background:var(--green);color:#fff;font-weight:700;font-size:12.5px;"><span class="msr" style="font-size:15px;vertical-align:-3px;">share</span> Riepilogo testo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- PAGE 5: STATISTICHE -->
   <section class="page" data-page="statistiche">
     <div class="page-inner">
       <div class="disp" style="font-size:12px;font-weight:800;color:var(--inkSoft);text-transform:uppercase;margin-bottom:10px;">Panoramica del territorio</div>
+      <button type="button" class="map-chip" id="openReportBtn" style="margin-bottom:14px;"><span class="msr" style="font-size:14px;">description</span> Genera resoconto</button>
       <div id="statsContent"></div>
-      <div class="footer-note">Statistiche calcolate sulle segnalazioni presenti in questa sessione — utili per mostrare al Comune dove intervenire con priorità.</div>
+      <div class="footer-note">Statistiche calcolate sulle segnalazioni presenti in questa sessione.</div>
     </div>
   </section>
 
@@ -973,6 +1016,7 @@ let adoptionsLayer = null;
 let adoptionsVisible = false;
 let pickAdoptionModeActive = false;
 let pendingAdoptionLoc = null;
+let campaigns = [];
 let pickBinModeActive = false;
 let pendingBinLoc = null;
 let pendingBinTipo = null;
@@ -1106,6 +1150,7 @@ function finishLogin(user){
   loadPosts();
   loadBins();
   loadAdoptions();
+  loadCampaigns();
   setTimeout(()=>{ if(map) map.invalidateSize(); }, 100);
 }
 
@@ -1398,6 +1443,7 @@ async function openModeration(){
     list.innerHTML = '<div style="padding:20px 0;color:var(--red);">Errore nel caricamento.</div>';
   }
   loadPendingBins();
+  renderCampaignsAdminList();
 }
 
 async function loadPendingBins(){
@@ -1591,6 +1637,116 @@ async function loadAdoptions(){
 function zonaHaAdozione(lat, lng){
   return adoptions.some(a => metriTra(lat, lng, a.lat, a.lng) <= ZONA_NERA_RAGGIO_M);
 }
+
+// ---------- Mappatura a tema/campagna ----------
+async function loadCampaigns(){
+  try{
+    const res = await fetch(`${API_BASE}/campaigns-list`);
+    if(!res.ok) return;
+    campaigns = await res.json();
+    renderCampaignBanner();
+  }catch(err){ /* silenzioso: le campagne sono un livello opzionale, non blocca il resto dell'app */ }
+}
+
+function campagnaAttiva(c){
+  const now = Date.now();
+  return c.dataInizio <= now && (!c.dataFine || c.dataFine >= now);
+}
+
+function progressoCampagna(c){
+  return posts.filter(p =>
+    (c.categoria === "Tutte" || p.tipo === c.categoria) &&
+    p.createdAt >= c.dataInizio &&
+    (!c.dataFine || p.createdAt <= c.dataFine)
+  ).length;
+}
+
+function renderCampaignBanner(){
+  const box = document.getElementById('campaignBanner');
+  if(!box) return;
+  const attive = campaigns.filter(campagnaAttiva);
+  if(attive.length === 0){ box.innerHTML = ''; return; }
+  box.innerHTML = attive.map(c=>{
+    const count = progressoCampagna(c);
+    const giorniRestanti = c.dataFine ? Math.max(0, Math.ceil((c.dataFine - Date.now()) / 86400000)) : null;
+    return `
+      <div class="card" style="margin-top:0;margin-bottom:12px;border:1.5px solid var(--green);">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="msr" style="font-size:18px;color:var(--accentText);">campaign</span>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:800;font-size:13.5px;">${escapeHtml(c.titolo)}</div>
+            <div style="font-size:11px;color:var(--inkSoft);">${c.categoria === "Tutte" ? "Tutte le categorie" : escapeHtml(c.categoria)}${giorniRestanti !== null ? ` · ${giorniRestanti} giorn${giorniRestanti===1?'o':'i'} rimasti` : ''}</div>
+          </div>
+        </div>
+        ${c.descrizione ? `<div style="font-size:12.5px;margin-top:8px;">${escapeHtml(c.descrizione)}</div>` : ''}
+        <div style="margin-top:10px;font-size:13px;font-weight:800;color:var(--accentText);">${count} segnalazion${count===1?'e':'i'} raccolt${count===1?'a':'e'} finora</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderCampaignsAdminList(){
+  const list = document.getElementById('modCampaignsList');
+  if(!list) return;
+  if(campaigns.length === 0){
+    list.innerHTML = '<div style="padding:10px 0;color:var(--inkSoft);font-size:12.5px;">Nessuna campagna creata finora.</div>';
+    return;
+  }
+  list.innerHTML = campaigns.map(c=>{
+    const attiva = campagnaAttiva(c);
+    const count = progressoCampagna(c);
+    return `
+      <div style="border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:10px;opacity:${attiva ? '1' : '.55'};">
+        <div style="font-weight:800;margin-bottom:2px;">${escapeHtml(c.titolo)} ${attiva ? '' : '(conclusa)'}</div>
+        <div style="font-size:11.5px;color:var(--inkSoft);margin-bottom:6px;">${c.categoria === "Tutte" ? "Tutte le categorie" : escapeHtml(c.categoria)} · ${count} segnalazioni raccolte</div>
+        <button class="campaign-delete" data-id="${c.id}" style="padding:6px 10px;border-radius:8px;border:none;background:#C0392B;color:#fff;font-weight:700;font-size:11.5px;">Chiudi campagna</button>
+      </div>
+    `;
+  }).join('');
+  document.querySelectorAll('.campaign-delete').forEach(btn=>{
+    btn.addEventListener('click', async ()=>{
+      btn.disabled = true;
+      try{
+        await fetch(`${API_BASE}/campaigns-delete`, {
+          method: 'POST', headers: await authHeaders(),
+          body: JSON.stringify({ id: btn.dataset.id })
+        });
+        await loadCampaigns();
+        renderCampaignsAdminList();
+      }catch(err){
+        btn.disabled = false;
+      }
+    });
+  });
+}
+
+document.getElementById('campaignCreateBtn').addEventListener('click', async ()=>{
+  const titolo = document.getElementById('campaignTitoloInput').value.trim();
+  if(!titolo){ showToast("Serve un titolo per la campagna"); return; }
+  const btn = document.getElementById('campaignCreateBtn');
+  btn.disabled = true;
+  try{
+    const durata = parseInt(document.getElementById('campaignDurataSelect').value, 10);
+    const res = await fetch(`${API_BASE}/campaigns-create`, {
+      method: 'POST', headers: await authHeaders(),
+      body: JSON.stringify({
+        titolo,
+        categoria: document.getElementById('campaignCategoriaSelect').value,
+        descrizione: document.getElementById('campaignDescrizioneInput').value,
+        durataGiorni: durata || null
+      })
+    });
+    if(!res.ok) throw new Error();
+    document.getElementById('campaignTitoloInput').value = '';
+    document.getElementById('campaignDescrizioneInput').value = '';
+    await loadCampaigns();
+    renderCampaignsAdminList();
+    showToast("Campagna avviata!");
+  }catch(err){
+    showToast("Errore nella creazione della campagna, riprova.");
+  }
+  btn.disabled = false;
+});
 
 function renderZoneNereMarkers(){
   if(!zoneNereLayer) return;
@@ -1810,6 +1966,86 @@ const TIPO_COLOR = {
   "Discussione / idea": "#2C6FBF"
 };
 let statsDonutChart = null;
+
+// ---------- Resoconto periodico esportabile ----------
+let reportGiorniSelezionati = 7;
+
+document.getElementById('reportPeriodOptions').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.bin-type-btn');
+  if(!btn) return;
+  reportGiorniSelezionati = parseInt(btn.dataset.giorni, 10);
+  document.querySelectorAll('#reportPeriodOptions .bin-type-btn').forEach(b => b.classList.toggle('selected', b === btn));
+});
+
+document.getElementById('openReportBtn').addEventListener('click', ()=>{
+  document.getElementById('reportOverlay').classList.remove('hidden');
+});
+document.getElementById('reportCancelBtn').addEventListener('click', ()=>{
+  document.getElementById('reportOverlay').classList.add('hidden');
+});
+
+function postsDelPeriodo(giorni){
+  if(!giorni) return posts.filter(p => p.tipo !== "Discussione / idea");
+  const soglia = Date.now() - giorni * 86400000;
+  return posts.filter(p => p.tipo !== "Discussione / idea" && (typeof p.createdAt !== 'number' || p.createdAt >= soglia));
+}
+
+function periodoLabel(giorni){
+  if(giorni === 7) return "ultima settimana";
+  if(giorni === 30) return "ultimo mese";
+  return "da sempre";
+}
+
+document.getElementById('reportCsvBtn').addEventListener('click', ()=>{
+  const dati = postsDelPeriodo(reportGiorniSelezionati);
+  const righe = [["Data","Comune","Via/Zona","Tipo","Stato","Autore","Like","Commenti"]];
+  dati.forEach(p=>{
+    const data = typeof p.createdAt === 'number' ? new Date(p.createdAt).toLocaleDateString('it-IT') : '';
+    const zona = p.via || nearestZoneLabel(p.lat, p.lng);
+    righe.push([data, p.comune || '', zona, p.tipo, p.stato, p.autore, p.like || 0, (p.commenti||[]).length]);
+  });
+  const csv = righe.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `viridi-resoconto-${periodoLabel(reportGiorniSelezionati).replace(/\s/g,'-')}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  document.getElementById('reportOverlay').classList.add('hidden');
+});
+
+document.getElementById('reportShareBtn').addEventListener('click', async ()=>{
+  const dati = postsDelPeriodo(reportGiorniSelezionati);
+  const countStato = {};
+  const countTipo = {};
+  dati.forEach(p=>{
+    countStato[p.stato] = (countStato[p.stato]||0) + 1;
+    countTipo[p.tipo] = (countTipo[p.tipo]||0) + 1;
+  });
+  const tipoTop = Object.entries(countTipo).sort((a,b)=>b[1]-a[1]).slice(0,3)
+    .map(([t,c]) => `${t}: ${c}`).join(', ');
+  const zoneNereAttive = computeZoneNere().length;
+
+  const testo = `📍 Viridi — resoconto (${periodoLabel(reportGiorniSelezionati)})
+Segnalazioni totali: ${dati.length}
+Stato: ${countStato["Segnalato"]||0} segnalate, ${countStato["In carico"]||0} in carico, ${countStato["Risolto"]||0} risolte
+Tipologie principali: ${tipoTop || 'nessuna'}
+Zone nere attive: ${zoneNereAttive}
+Aree adottate dai cittadini: ${adoptions.length}`;
+
+  if(navigator.share){
+    try{ await navigator.share({ text: testo }); }catch(err){ /* utente ha annullato la condivisione */ }
+  } else {
+    try{
+      await navigator.clipboard.writeText(testo);
+      showToast("Riepilogo copiato negli appunti");
+    }catch(err){
+      showToast("Impossibile copiare automaticamente su questo browser");
+    }
+  }
+  document.getElementById('reportOverlay').classList.add('hidden');
+});
 
 function renderStats(){
   const box = document.getElementById('statsContent');
